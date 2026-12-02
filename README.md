@@ -4,11 +4,11 @@ A small command-line script that merges multiple PDF files into one, in the orde
 
 ## Requirements
 
-- Python 3.8 or newer
+- Python 3.9 or newer (current versions of `pypdf` need 3.9+)
 - The `pypdf` library:
 
   ```powershell
-  pip install pypdf
+  pip install -r requirements.txt
   ```
 
 ## Usage
@@ -63,3 +63,14 @@ The script stops with a message and creates no file when:
 - An input file is damaged, password-protected, or not a PDF.
 - The output file already exists (use `-f` to overwrite, or pick another name with `-o`).
 - The output name is the same as one of the input files.
+
+## Development
+
+Tests live in `tests/` and run automatically on GitHub (Windows and Linux) for every push and pull request. To run them locally:
+
+```powershell
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Keep real PDFs out of the repo — `*.pdf` is in `.gitignore` so client documents can't be committed by accident.
