@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- PDFium: Google's PDF engine (BSD/Apache). Linux is only for running the tests. -->
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="162.0.8230" />
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="162.0.8230" />
+    <!-- PDFsharp reads and replaces raw page content, which PDFium cannot do.
+         Do NOT update: 6.2.4 is the last MIT version. From 6.5 it is AGPL or a paid license. -->
+    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
+    <!-- PDFsharp 6.2.4 asks for an older version of this with known security holes. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
