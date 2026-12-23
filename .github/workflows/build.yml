@@ -45,17 +45,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: TEMP print screenshots
-        if: always()
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          Get-ChildItem screenshots/*.png | ForEach-Object {
-            $i = [Drawing.Image]::FromFile($_.FullName); $w = [math]::Min(1300, $i.Width); $b = [Drawing.Bitmap]::new($i, $w, [int]($i.Height * $w / $i.Width))
-            $m = [IO.MemoryStream]::new(); $b.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
-            $t = [Convert]::ToBase64String($m.ToArray()); for ($k = 0; $k -lt $t.Length; $k += 4000) { "IMG $($_.BaseName) " + $t.Substring($k, [math]::Min(4000, $t.Length - $k)) }
-          }
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
