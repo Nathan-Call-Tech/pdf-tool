@@ -26,7 +26,7 @@ public partial class MainWindow
         try
         {
             var size = _session.Doc.GetPageSize(page);
-            if (_fit && Scroller.ViewportHeight > 0)
+            if (_fit && Scroller.ActualHeight > 0)
                 _zoom = Math.Clamp(Math.Min((Scroller.ActualWidth - 60) / size.Width, (Scroller.ActualHeight - 60) / size.Height) * 72 / 96, 0.1, 2);
             // Very large pages are drawn smaller and stretched, to keep memory in check.
             double pixels = Scale * VisualTreeHelper.GetDpi(this).DpiScaleX;

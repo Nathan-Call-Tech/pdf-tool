@@ -66,7 +66,7 @@ public sealed record SignatureStamp
         var small = FontFile.For(TextFont.Sans, false, false);
         small.RequireCharacters(caption);
         double smallSize = Math.Min(width / small.Measure(caption, 1), 9);
-        return new(new(width, height + smallSize * 1.4), height, fontSize, smallSize, caption);
+        return new(new(width, height + smallSize * 1.8), height, fontSize, smallSize, caption);
     }
 
     public PageSize Measure(double width, DateTimeOffset time) => Arrange(width, time).Size;

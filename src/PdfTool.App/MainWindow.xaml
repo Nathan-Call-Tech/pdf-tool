@@ -36,9 +36,9 @@
             </DockPanel>
         </Border>
 
-        <Border x:Name="OptionsBar" DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,5" Visibility="Collapsed">
+        <Border x:Name="OptionsBar" DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,0" Height="46" Visibility="Collapsed">
             <DockPanel>
-                <StackPanel x:Name="TextOptions" DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,14,0">
+                <StackPanel x:Name="TextOptions" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
                     <ComboBox x:Name="FontBox" Width="150" SelectedIndex="0" SelectionChanged="Style_Changed" VerticalContentAlignment="Center" AutomationProperties.Name="Font">
                         <ComboBoxItem Content="Sans (like Arial)" />
                         <ComboBoxItem Content="Serif (like Times)" />
@@ -53,7 +53,7 @@
                     <ToggleButton x:Name="ItalicBox" Style="{StaticResource Toggle}" Content="I" FontStyle="Italic" Click="Style_Changed" ToolTip="Italic" AutomationProperties.Name="Italic" />
                     <ComboBox x:Name="ColorBox" Width="88" Margin="6,0,0,0" SelectionChanged="Style_Changed" AutomationProperties.Name="Text color" />
                 </StackPanel>
-                <StackPanel x:Name="SignOptions" DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,14,0">
+                <StackPanel x:Name="SignOptions" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
                     <Button Style="{StaticResource Outlined}" Content="Change signature…" Click="ChangeSignature_Click" />
                     <TextBlock Text="Size" VerticalAlignment="Center" Margin="10,0,6,0" />
                     <Slider x:Name="SignatureWidth" Width="130" Minimum="70" Maximum="420" Value="180" VerticalAlignment="Center"
@@ -63,7 +63,7 @@
             </DockPanel>
         </Border>
 
-        <DockPanel x:Name="PagesPanel" DockPanel.Dock="Left" Width="216" Background="{StaticResource Panel}">
+        <DockPanel x:Name="PagesPanel" DockPanel.Dock="Left" Width="252" Background="{StaticResource Panel}">
             <Border DockPanel.Dock="Right" Width="1" Background="{StaticResource Line}" />
             <UniformGrid DockPanel.Dock="Bottom" Columns="3" Margin="5">
                 <Button Style="{StaticResource Outlined}" Padding="2,5" Content="Move up" Click="MoveUp_Click" ToolTip="Move the selected pages up (Alt+Up)" />

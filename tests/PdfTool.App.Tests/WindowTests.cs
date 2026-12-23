@@ -81,9 +81,10 @@ public sealed class WindowTests : IClassFixture<WindowTests.UiThread>, IDisposab
         if (Environment.GetEnvironmentVariable("PDFTOOL_SCREENSHOTS") is not { Length: > 0 } folder) return;
         Settle(700);
         var content = (FrameworkElement)window.Content;
-        var image = new RenderTargetBitmap((int)(content.ActualWidth * 1.5), (int)(content.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
+        double width = content.ActualWidth + content.Margin.Left + content.Margin.Right, height = content.ActualHeight + content.Margin.Top + content.Margin.Bottom;
+        var image = new RenderTargetBitmap((int)(width * 1.5), (int)(height * 1.5), 144, 144, PixelFormats.Pbgra32);
         var white = new DrawingVisual();
-        using (var context = white.RenderOpen()) context.DrawRectangle(Brushes.White, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+        using (var context = white.RenderOpen()) context.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
         image.Render(white);
         image.Render(content);
         var encoder = new PngBitmapEncoder();
@@ -135,6 +136,8 @@ public sealed class WindowTests : IClassFixture<WindowTests.UiThread>, IDisposab
         WithWindow(w =>
         {
             w.OpenFiles([path]);
+            Settle();
+            Assert.True(Named<FrameworkElement>(w, "PageArea").Height < Named<ScrollViewer>(w, "Scroller").ActualHeight, "a new document should fit the window");
             Picture(w, "2-open");
             Assert.Equal(3, Named<ListBox>(w, "PagesList").Items.Count);
 

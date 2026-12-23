@@ -12,7 +12,7 @@
         <WrapPanel x:Name="TypePanel">
             <WrapPanel.Resources>
                 <Style TargetType="RadioButton" BasedOn="{StaticResource Flat}">
-                    <Setter Property="Width" Value="256" />
+                    <Setter Property="Width" Value="244" />
                     <Setter Property="Height" Value="72" />
                     <Setter Property="Margin" Value="0,0,4,4" />
                     <Setter Property="FontSize" Value="30" />
