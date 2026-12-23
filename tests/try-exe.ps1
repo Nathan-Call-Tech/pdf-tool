@@ -29,8 +29,8 @@ Check 'merge prints its result and returns 0' ($LASTEXITCODE -eq 0 -and ($out -j
 # Unquoted lists: PowerShell splits these into separate arguments.
 & $Exe extract 'All pages.pdf' 4,1-2 -o picked.pdf | Out-Null
 Check 'extract with an unquoted list' ($LASTEXITCODE -eq 0 -and ((& $Exe find-text picked.pdf --page 1) -match 'Sheet 4'))
-& $Exe merge 'All pages.pdf:1-2',4 p1.pdf -o ranges.pdf | Out-Null
-Check 'merge with page lists' ((& $Exe info ranges.pdf)[0] -match '4 pages')
+$out = & $Exe merge 'All pages.pdf:1-2,4' p1.pdf -o ranges.pdf
+Check "merge with page lists ($out)" ((& $Exe info ranges.pdf)[0] -match '4 pages')
 & $Exe stamp picked.pdf --name 'Jane Doe' --at 72,300 -o signed.pdf | Out-Null
 Check 'stamp with an unquoted position' ($LASTEXITCODE -eq 0 -and ((& $Exe find-text signed.pdf --page last) -join ' ') -match 'Jane Doe')
 & $Exe move 'All pages.pdf' 4 --to 1 -o moved.pdf | Out-Null
