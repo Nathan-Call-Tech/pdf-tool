@@ -1,0 +1,53 @@
+<Window x:Class="PdfTool.App.SignatureDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Your signature" Width="560" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <StackPanel Margin="18">
+        <TextBlock Text="Name" Margin="0,0,0,4" />
+        <TextBox x:Name="NameBox" Padding="5" FontSize="14" AutomationProperties.Name="Name" TextChanged="Something_Changed" />
+        <StackPanel Orientation="Horizontal" Margin="0,14,0,8">
+            <RadioButton x:Name="TypeMode" Content="Type it" IsChecked="True" Checked="Something_Changed" Margin="0,0,20,0" />
+            <RadioButton x:Name="DrawMode" Content="Draw it" Checked="Something_Changed" />
+        </StackPanel>
+
+        <WrapPanel x:Name="TypePanel">
+            <WrapPanel.Resources>
+                <Style TargetType="RadioButton" BasedOn="{StaticResource Flat}">
+                    <Setter Property="Width" Value="256" />
+                    <Setter Property="Height" Value="72" />
+                    <Setter Property="Margin" Value="0,0,4,4" />
+                    <Setter Property="FontSize" Value="30" />
+                    <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+                    <Setter Property="GroupName" Value="Fonts" />
+                </Style>
+            </WrapPanel.Resources>
+        </WrapPanel>
+
+        <StackPanel x:Name="DrawPanel" Visibility="Collapsed">
+            <Border BorderBrush="{StaticResource Line}" BorderThickness="1" Background="White">
+                <Grid Height="146">
+                    <Rectangle Height="1" VerticalAlignment="Bottom" Margin="24,0,24,34" Fill="{StaticResource Line}" />
+                    <InkCanvas x:Name="Pad" Background="Transparent" StrokeCollected="Pad_StrokeCollected" AutomationProperties.Name="Drawing area" />
+                </Grid>
+            </Border>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Content="Clear" Click="Clear_Click" />
+                <TextBlock Text="Sign with a mouse, finger or pen." Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
+
+        <CheckBox x:Name="TimestampBox" Content="Add the date and time under the signature" IsChecked="True" Margin="0,12,0,0"
+                  Checked="Something_Changed" Unchecked="Something_Changed" />
+        <CheckBox x:Name="RememberBox" Content="Remember this signature on this PC" IsChecked="True" Margin="0,8,0,0" />
+
+        <TextBlock Text="Preview" Margin="0,14,0,4" />
+        <Border BorderBrush="{StaticResource Line}" BorderThickness="1" Background="White" Height="110" Padding="10">
+            <Image x:Name="Preview" Stretch="Uniform" StretchDirection="DownOnly" />
+        </Border>
+        <TextBlock Margin="0,10,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                   Text="This stamps a visible signature on the page. It isn't a certificate, so it doesn't prove who signed. For client contracts that need an audit trail, use an e-signature service." />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Style="{StaticResource Outlined}" Content="Cancel" IsCancel="True" />
+            <Button x:Name="OkButton" Style="{StaticResource Outlined}" Content="Use this signature" IsDefault="True" Click="Ok_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

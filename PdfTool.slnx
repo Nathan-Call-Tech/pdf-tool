@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PdfTool.App/PdfTool.App.csproj" />
+    <Project Path="src/PdfTool.Core/PdfTool.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PdfTool.App.Tests/PdfTool.App.Tests.csproj" />
+    <Project Path="tests/PdfTool.Tests/PdfTool.Tests.csproj" />
+  </Folder>
+</Solution>

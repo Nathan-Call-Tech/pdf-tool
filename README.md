@@ -1,76 +1,74 @@
-# PDF Merge Tool
+# PDF Tool
 
-A small command-line script that merges multiple PDF files into one, in the order you list them.
+A Windows program for everyday PDF work: merge, split and reorder pages, change text, and add a signature stamp. One file, `pdftool.exe`. Open it for the window, or give it a command in PowerShell. It works offline and never uploads your documents.
 
-## Requirements
+## Get it
 
-- Python 3.9 or newer (current versions of `pypdf` need 3.9+)
-- The `pypdf` library:
+1. On GitHub, open **Actions → Build**, pick the latest green run on `main`, and download **pdftool** under Artifacts.
+2. Unzip it and keep `pdftool.exe` anywhere you like, for example `C:\Tools\`. Nothing to install, and .NET isn't needed.
+3. The first time, Windows may say "Windows protected your PC", because the program isn't code-signed. Choose **More info → Run anyway**.
 
-  ```powershell
-  pip install -r requirements.txt
-  ```
+To use it from any folder in PowerShell, add its folder to your PATH.
 
-## Usage
+## The window
 
-Open PowerShell in the folder that contains your PDFs and run:
-
-```powershell
-python merge_pdfs.py "First.pdf" "Second.pdf" "Third.pdf" -o "Combined.pdf"
-```
-
-The files are merged in the order you list them.
-
-### Options
-
-| Option | Description |
+| To | Do this |
 | --- | --- |
-| `files` | Two or more PDF file names to merge, in order. |
-| `-o`, `--output` | Name of the merged file. Default: `merged.pdf`. |
-| `-f`, `--force` | Overwrite the output file if it already exists. |
-| `-h`, `--help` | Show help. |
+| Merge | **Merge PDFs…**, or drop files on the page list |
+| Reorder | Drag pages in the list. Ctrl or Shift selects several. Alt+Up / Alt+Down also work |
+| Split | **Split…** for a set of new files, **Extract…** for one file with the selected pages |
+| Add text | **Add text**, click the page, type. Click away to finish |
+| Change text | **Edit text**, click a line, retype it. Clear it to delete it |
+| Hide something | **White-out**, drag over it |
+| Sign | **Sign**, type or draw a signature, click where it goes |
 
-### Notes
+Everything can be undone until you close the file. Nothing is written until you save.
 
-- Type the file names exactly. The `.pdf` extension is optional (`Report` works the same as `Report.pdf`).
-- Put names that contain spaces in quotes.
-- The script looks for each file in the current folder first, then in the folder where `merge_pdfs.py` is saved.
-- If you run it from a different folder, give the full path to the script:
-
-  ```powershell
-  python "C:\path\to\PDF Merge Tool\merge_pdfs.py" a.pdf b.pdf
-  ```
-
-## Examples
-
-Merge two files into `merged.pdf`:
+## Commands
 
 ```powershell
-python merge_pdfs.py cover.pdf report.pdf
+pdftool merge cover.pdf report.pdf:1-3 "Terms and Conditions" -o "Final.pdf"
+pdftool split report.pdf                          # one file per page
+pdftool split report.pdf --ranges "1-3;4-6"       # one file per group
+pdftool extract report.pdf 1-3,7 -o short.pdf
+pdftool move report.pdf 5 --to 1
+pdftool delete report.pdf 2
+pdftool rotate scan.pdf all --by 90
+pdftool stamp contract.pdf                        # signature saved in the window
+pdftool stamp contract.pdf --name "Jane Doe" --page last --at 72,600
+pdftool text form.pdf "Paid" --page 1 --at 400,80 --size 18 --color red
+pdftool whiteout form.pdf --page 1 --area 72,200,150,20
+pdftool help                                      # everything else
 ```
 
-Merge three files into a named output, replacing it if it exists:
+- Commands write a new file, such as `report-edited.pdf`, unless you give `-o`. Existing files are only replaced with `-f`.
+- `.pdf` is optional, and files are also looked for next to `pdftool.exe`.
+- Positions are in points from the top-left corner of the page. 72 points is one inch.
+- Exit codes: 0 worked, 1 failed, 2 mistyped.
+
+**Coming from `merge_pdfs.py`?** Use `pdftool merge` in place of `python merge_pdfs.py`. The options are the same.
+
+## Good to know
+
+- **The signature is a stamp, not a certificate.** It shows a name or drawing and the time from your PC. It doesn't prove who signed or lock the document. A drawn signature you choose to remember is stored unencrypted in `%APPDATA%\Nathan Call Tech\PDF Tool\signature.json`.
+- **White-out deletes the text under it when it can, and warns you when it can't.** Pictures, and text inside some graphics, are only covered and stay in the file. Take the warning seriously before sending something private. It doesn't look at bookmarks, attachments or document properties.
+- **Edit text works a line at a time.** It doesn't reflow paragraphs, and it uses the closest of three built-in fonts, not the original.
+- **Scans** have no text to edit. Use White-out, then Add text.
+- **Merge and Extract** turn filled-in form fields into plain text and leave out bookmarks. Typing or stamping over a form field does the same to the fields on that page.
+- **To share part of a document,** use Extract or Split rather than deleting pages. They start a clean file, while a file with pages deleted can keep leftovers such as bookmarks and form values.
+- **Password-protected or locked PDFs** are refused. Digitally signed ones can be changed, but that breaks their signature.
+
+## For developers
+
+C# on .NET 10. `src/PdfTool.Core` does the PDF work and the commands and also runs on Linux. `src/PdfTool.App` is the WPF window. Every pull request is tested on Windows, including the real window and the finished `.exe`, and the build is attached to the run.
 
 ```powershell
-python merge_pdfs.py cover report appendix -o "Final Report.pdf" -f
+dotnet test
+dotnet run --project src/PdfTool.App
+dotnet publish src/PdfTool.App -c Release -o publish
 ```
 
-## Errors
+- **Keep PDFsharp at 6.2.4.** From 6.5 it is AGPL or a paid license. The project file pins it.
+- Don't commit real PDFs or secrets. `*.pdf` is in `.gitignore`.
 
-The script stops with a message and creates no file when:
-
-- An input file can't be found.
-- An input file is damaged, password-protected, or not a PDF.
-- The output file already exists (use `-f` to overwrite, or pick another name with `-o`).
-- The output name is the same as one of the input files.
-
-## Development
-
-Tests live in `tests/` and run automatically on GitHub (Windows and Linux) for every push and pull request. To run them locally:
-
-```powershell
-pip install -r requirements-dev.txt
-python -m pytest
-```
-
-Keep real PDFs out of the repo — `*.pdf` is in `.gitignore` so client documents can't be committed by accident.
+Licenses of the parts used are in [THIRD-PARTY.md](THIRD-PARTY.md).

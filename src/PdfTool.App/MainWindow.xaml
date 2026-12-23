@@ -1,0 +1,147 @@
+<Window x:Class="PdfTool.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="PDF Tool" Width="1180" Height="800" MinWidth="820" MinHeight="480"
+        Icon="app.ico" WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver"
+        Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown" Foreground="{StaticResource Ink}" Background="White" UseLayoutRounding="True">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="6">
+            <WrapPanel>
+                <Button Content="_Open" Click="Open_Click" ToolTip="Open a PDF (Ctrl+O)" />
+                <Button Content="_Merge PDFs…" Click="Merge_Click" ToolTip="Add other PDFs after the current page, or combine several into a new one" />
+                <Button x:Name="SaveButton" Content="_Save" Click="Save_Click" ToolTip="Save (Ctrl+S)" />
+                <Button x:Name="SaveAsButton" Content="Save _as…" Click="SaveAs_Click" ToolTip="Save as a new file (Ctrl+Shift+S)" />
+                <Rectangle Style="{StaticResource Divider}" />
+                <Button x:Name="UndoButton" Content="Undo" Click="Undo_Click" ToolTip="Undo (Ctrl+Z)" />
+                <Button x:Name="RedoButton" Content="Redo" Click="Redo_Click" ToolTip="Redo (Ctrl+Y)" />
+                <Rectangle Style="{StaticResource Divider}" />
+                <StackPanel x:Name="ToolButtons" Orientation="Horizontal">
+                    <RadioButton x:Name="SelectTool" Style="{StaticResource Tool}" Content="View" IsChecked="True" Checked="Tool_Checked" ToolTip="Look, without changing anything (Esc)" />
+                    <RadioButton x:Name="TextTool" Style="{StaticResource Tool}" Content="Add _text" Checked="Tool_Checked" />
+                    <RadioButton x:Name="RetypeTool" Style="{StaticResource Tool}" Content="_Edit text" Checked="Tool_Checked" />
+                    <RadioButton x:Name="WhiteOutTool" Style="{StaticResource Tool}" Content="_White-out" Checked="Tool_Checked" />
+                    <RadioButton x:Name="SignTool" Style="{StaticResource Tool}" Content="Si_gn" Checked="Tool_Checked" />
+                </StackPanel>
+                <Rectangle Style="{StaticResource Divider}" />
+                <StackPanel x:Name="ZoomButtons" Orientation="Horizontal">
+                    <Button Content="−" Click="ZoomOut_Click" ToolTip="Zoom out (Ctrl+-)" AutomationProperties.Name="Zoom out" />
+                    <Button x:Name="ZoomLabel" Content="100%" Click="ZoomFit_Click" ToolTip="Fit the page to the window (Ctrl+0)" MinWidth="52" />
+                    <Button Content="+" Click="ZoomIn_Click" ToolTip="Zoom in (Ctrl++)" AutomationProperties.Name="Zoom in" />
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="10,5">
+            <DockPanel>
+                <TextBlock x:Name="PageLabel" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" />
+                <TextBlock x:Name="StatusText" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="OptionsBar" DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,5" Visibility="Collapsed">
+            <DockPanel>
+                <StackPanel x:Name="TextOptions" DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,14,0">
+                    <ComboBox x:Name="FontBox" Width="150" SelectedIndex="0" SelectionChanged="Style_Changed" VerticalContentAlignment="Center" AutomationProperties.Name="Font">
+                        <ComboBoxItem Content="Sans (like Arial)" />
+                        <ComboBoxItem Content="Serif (like Times)" />
+                        <ComboBoxItem Content="Mono (like Courier)" />
+                    </ComboBox>
+                    <ComboBox x:Name="SizeBox" Width="62" IsEditable="True" Text="11" Margin="6,0" AutomationProperties.Name="Font size"
+                              TextBoxBase.TextChanged="Style_Changed">
+                        <ComboBoxItem Content="8" /><ComboBoxItem Content="9" /><ComboBoxItem Content="10" /><ComboBoxItem Content="11" />
+                        <ComboBoxItem Content="12" /><ComboBoxItem Content="14" /><ComboBoxItem Content="18" /><ComboBoxItem Content="24" /><ComboBoxItem Content="36" />
+                    </ComboBox>
+                    <ToggleButton x:Name="BoldBox" Style="{StaticResource Toggle}" Content="B" FontWeight="Bold" Click="Style_Changed" ToolTip="Bold" AutomationProperties.Name="Bold" />
+                    <ToggleButton x:Name="ItalicBox" Style="{StaticResource Toggle}" Content="I" FontStyle="Italic" Click="Style_Changed" ToolTip="Italic" AutomationProperties.Name="Italic" />
+                    <ComboBox x:Name="ColorBox" Width="88" Margin="6,0,0,0" SelectionChanged="Style_Changed" AutomationProperties.Name="Text color" />
+                </StackPanel>
+                <StackPanel x:Name="SignOptions" DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,14,0">
+                    <Button Style="{StaticResource Outlined}" Content="Change signature…" Click="ChangeSignature_Click" />
+                    <TextBlock Text="Size" VerticalAlignment="Center" Margin="10,0,6,0" />
+                    <Slider x:Name="SignatureWidth" Width="130" Minimum="70" Maximum="420" Value="180" VerticalAlignment="Center"
+                            ValueChanged="SignatureWidth_ValueChanged" AutomationProperties.Name="Signature size" />
+                </StackPanel>
+                <TextBlock x:Name="HintText" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+
+        <DockPanel x:Name="PagesPanel" DockPanel.Dock="Left" Width="216" Background="{StaticResource Panel}">
+            <Border DockPanel.Dock="Right" Width="1" Background="{StaticResource Line}" />
+            <UniformGrid DockPanel.Dock="Bottom" Columns="3" Margin="5">
+                <Button Style="{StaticResource Outlined}" Padding="2,5" Content="Move up" Click="MoveUp_Click" ToolTip="Move the selected pages up (Alt+Up)" />
+                <Button Style="{StaticResource Outlined}" Padding="2,5" Content="Rotate" Click="Rotate_Click" ToolTip="Turn the selected pages clockwise" />
+                <Button Style="{StaticResource Outlined}" Padding="2,5" Content="Extract…" Click="Extract_Click" ToolTip="Save a copy of the selected pages as a new PDF" />
+                <Button Style="{StaticResource Outlined}" Padding="2,5" Content="Move down" Click="MoveDown_Click" ToolTip="Move the selected pages down (Alt+Down)" />
+                <Button Style="{StaticResource Outlined}" Padding="2,5" Content="Delete" Click="Delete_Click" ToolTip="Remove the selected pages (Delete)" />
+                <Button Style="{StaticResource Outlined}" Padding="2,5" Content="Split…" Click="Split_Click" ToolTip="Break this PDF into separate files" />
+            </UniformGrid>
+            <ListBox x:Name="PagesList" SelectionMode="Extended" Background="Transparent" BorderThickness="0" AllowDrop="True" AutomationProperties.Name="Pages"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling"
+                     SelectionChanged="PagesList_SelectionChanged" PreviewMouseLeftButtonDown="PagesList_MouseDown" PreviewMouseMove="PagesList_MouseMove"
+                     PreviewMouseLeftButtonUp="PagesList_MouseUp" DragOver="PagesList_DragOver" DragLeave="PagesList_DragLeave" Drop="PagesList_Drop">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Drop" BorderThickness="0,3" BorderBrush="Transparent">
+                                        <Border x:Name="Box" CornerRadius="4" Padding="6" Margin="6,0" BorderThickness="1" BorderBrush="Transparent">
+                                            <ContentPresenter />
+                                        </Border>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Box" Property="Background" Value="{StaticResource AccentSoft}" />
+                                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                        </Trigger>
+                                        <DataTrigger Binding="{Binding DropMark}" Value="Above">
+                                            <Setter TargetName="Drop" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                            <Setter TargetName="Drop" Property="BorderThickness" Value="0,3,0,0" />
+                                            <Setter TargetName="Drop" Property="Padding" Value="0,0,0,3" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding DropMark}" Value="Below">
+                                            <Setter TargetName="Drop" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                            <Setter TargetName="Drop" Property="BorderThickness" Value="0,0,0,3" />
+                                            <Setter TargetName="Drop" Property="Padding" Value="0,3,0,0" />
+                                        </DataTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <Border HorizontalAlignment="Center" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="White" MinWidth="60" MinHeight="60">
+                                <Image Source="{Binding Image}" MaxWidth="130" MaxHeight="150" />
+                            </Border>
+                            <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <Grid Background="#E4E7EC">
+            <StackPanel x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Open a PDF to get started" FontSize="20" HorizontalAlignment="Center" />
+                <TextBlock Text="Or drop files here. Drop several to combine them." Margin="0,6,0,14" HorizontalAlignment="Center" Foreground="{StaticResource Muted}" />
+                <Button Style="{StaticResource Outlined}" Content="Open a PDF" HorizontalAlignment="Center" Padding="16,8" Click="Open_Click" />
+            </StackPanel>
+            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"
+                          Focusable="False" PreviewMouseWheel="Scroller_PreviewMouseWheel" SizeChanged="Scroller_SizeChanged">
+                <Border Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center" BorderBrush="#B9C0CC" BorderThickness="1" Background="White">
+                    <Grid x:Name="PageArea">
+                        <Image x:Name="PageImage" Stretch="Fill" />
+                        <Canvas x:Name="Overlay" Background="Transparent" ClipToBounds="True" MouseLeftButtonDown="Overlay_MouseDown"
+                                MouseMove="Overlay_MouseMove" MouseLeftButtonUp="Overlay_MouseUp" MouseLeave="Overlay_MouseLeave">
+                            <Rectangle x:Name="WhiteOutBox" Stroke="{StaticResource Accent}" StrokeThickness="1" Fill="#A0FFFFFF" Visibility="Collapsed" />
+                            <Image x:Name="Ghost" Opacity="0.75" IsHitTestVisible="False" Visibility="Collapsed" />
+                        </Canvas>
+                    </Grid>
+                </Border>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

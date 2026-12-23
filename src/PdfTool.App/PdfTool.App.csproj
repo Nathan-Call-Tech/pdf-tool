@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- A console program that opens a window: this is what lets one .exe do both. See app.manifest and Program.cs. -->
+    <OutputType>Exe</OutputType>
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <StartupObject>PdfTool.App.Program</StartupObject>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>pdftool</AssemblyName>
+    <RootNamespace>PdfTool.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyTitle>PDF Tool</AssemblyTitle>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+  <!-- dotnet publish: one file that runs on a PC without .NET installed. -->
+  <PropertyGroup>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PdfTool.Core\PdfTool.Core.csproj" />
+    <Resource Include="..\PdfTool.Core\Fonts\*.ttf" Link="Fonts\%(Filename)%(Extension)" />
+    <Resource Include="app.ico" />
+    <InternalsVisibleTo Include="PdfTool.App.Tests" />
+  </ItemGroup>
+</Project>
