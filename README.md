@@ -4,7 +4,7 @@ A Windows program for everyday PDF work: merge, split and reorder pages, change 
 
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/Nathan-Call-Tech/pdf-tool/releases/latest). While this repository is private, you have to be signed in to a GitHub account that can see it. Under **Assets**, pick one:
+Get the latest version from the [Releases page](https://github.com/Nathan-Call-Tech/pdf-tool/releases/latest). Under **Assets**, pick one:
 
 | File | Pick it if |
 | --- | --- |
@@ -106,4 +106,6 @@ dotnet publish src/PdfTool.App -c Release -o publish
 - **Keep PDFsharp at 6.2.4.** From 6.5 it is AGPL or a paid license. The project file pins it.
 - Don't commit real PDFs or secrets. `*.pdf` is in `.gitignore`.
 
-Licenses of the parts used are in [THIRD-PARTY.md](THIRD-PARTY.md).
+## License
+
+PDF Tool's own code is [MIT](LICENSE). The parts it's built on, and their licenses, are listed in [THIRD-PARTY.md](THIRD-PARTY.md). `pdftool licenses` prints them all.

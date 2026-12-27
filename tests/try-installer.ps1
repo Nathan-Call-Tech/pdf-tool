@@ -23,7 +23,7 @@ $before = UserPath
 
 RunQuietly $Setup
 Check 'installs the same program as the portable one' ((Get-FileHash "$folder\pdftool.exe").Hash -eq (Get-FileHash $Exe).Hash)
-Check 'installs the licenses' ((Test-Path "$folder\licenses\THIRD-PARTY.md") -and (Get-ChildItem "$folder\licenses\*-OFL.txt").Count -eq 5)
+Check 'installs the licenses' ((Test-Path "$folder\LICENSE.txt") -and (Test-Path "$folder\THIRD-PARTY-LICENSES.txt"))
 Check 'adds a Start menu shortcut' (Test-Path $shortcut)
 Check 'is on the PATH once' ((TimesOnPath) -eq 1)
 $help = & "$folder\pdftool.exe" help

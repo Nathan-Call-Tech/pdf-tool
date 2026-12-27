@@ -35,8 +35,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "publish\pdftool.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "THIRD-PARTY.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
-Source: "src\PdfTool.Core\Fonts\*-OFL.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "THIRD-PARTY-LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; Where 1.0.0 kept them.
+Type: filesandordirs; Name: "{app}\licenses"
 
 [Icons]
 Name: "{autoprograms}\PDF Tool"; Filename: "{app}\pdftool.exe"

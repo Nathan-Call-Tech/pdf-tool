@@ -2,6 +2,19 @@
 
 The section for a version becomes the notes of its GitHub release.
 
+## 1.0.1
+
+PDF Tool is now open source under the MIT License. It works the same as 1.0.0.
+
+- The installer and the program now carry the full licenses of the parts they contain. `pdftool licenses` prints them.
+
+**Which file to download**
+
+- **PDF-Tool-Setup-1.0.1.exe** installs it, just for you. Pick this one if you're not sure.
+- **PDF-Tool-Portable-1.0.1.exe** runs without installing.
+
+Windows may say "Windows protected your PC", because the program isn't code-signed yet. The [README](https://github.com/Nathan-Call-Tech/pdf-tool#download) covers that, checking your download, and updating.
+
 ## 1.0.0
 
 The first release of PDF Tool, a Windows program for everyday PDF work. It works offline and never uploads your documents.

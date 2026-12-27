@@ -194,4 +194,12 @@ public sealed class CommandLineTests : IDisposable
         Assert.Contains("merge", Run("help").Out);
         Assert.Equal(0, Run("merge", "--help").Code);
     }
+
+    [Fact]
+    public void Licenses_travel_with_the_program()
+    {
+        string text = Run("licenses").Out;
+        foreach (string part in new[] { "Nathan Call Tech LLC", "The PDFium Authors", "empira Software GmbH", ".NET Foundation", "MICROSOFT .NET LIBRARY", "SIL OPEN FONT LICENSE" })
+            Assert.Contains(part, text);
+    }
 }
