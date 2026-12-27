@@ -36,6 +36,7 @@ public sealed partial class CommandLine(TextWriter output, TextWriter error)
                                         --color white (default: match the background)
           find-text in.pdf            print the text of a page: --page 1
           info in.pdf                 page count, page sizes, digital signature
+          licenses                    print the license of PDF Tool and of the parts it contains
 
         Options for every command that writes
           -o, --output                output file (split: output folder)
@@ -93,6 +94,7 @@ public sealed partial class CommandLine(TextWriter output, TextWriter error)
                 case "whiteout": WhiteOut(); break;
                 case "find-text": PrintText(); break;
                 case "info": Info(); break;
+                case "licenses": PrintLicenses(); break;
                 default: throw new UsageException($"'{args[0]}' is not a command or a file that exists.");
             }
             return 0;
@@ -111,6 +113,15 @@ public sealed partial class CommandLine(TextWriter output, TextWriter error)
     }
 
     // ---- Commands ----
+
+    private void PrintLicenses()
+    {
+        foreach (string name in new[] { "LICENSE", "THIRD-PARTY-LICENSES.txt" })
+        {
+            using var reader = new StreamReader(typeof(CommandLine).Assembly.GetManifestResourceStream(name)!);
+            output.WriteLine(reader.ReadToEnd());
+        }
+    }
 
     private void Merge()
     {

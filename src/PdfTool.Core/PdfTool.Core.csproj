@@ -12,6 +12,8 @@
     <PackageReference Include="PDFsharp" Version="[6.2.4]" />
     <!-- PDFsharp 6.2.4 asks for an older version of this with known security holes. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <!-- "pdftool licenses" prints these, so the single-file program carries the notices it has to. -->
+    <EmbeddedResource Include="..\..\LICENSE;..\..\THIRD-PARTY-LICENSES.txt" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Fonts\*.ttf" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

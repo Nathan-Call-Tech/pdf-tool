@@ -38,6 +38,8 @@ Check 'move' ((& $Exe find-text moved.pdf) -match 'Sheet 4')
 & $Exe split 'All pages.pdf' | Out-Null
 Check 'split' ((Get-ChildItem 'All pages pages').Count -eq 4)
 
+Check 'licenses' (((& $Exe licenses) -join "`n") -match 'The PDFium Authors')
+
 & $Exe merge p1.pdf nope.pdf 2>$null | Out-Null
 Check 'a failure returns 1' ($LASTEXITCODE -eq 1)
 & $Exe wat 2>$null | Out-Null
