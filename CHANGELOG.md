@@ -1,0 +1,27 @@
+# Changes
+
+The section for a version becomes the notes of its GitHub release.
+
+## 1.0.0
+
+The first release of PDF Tool, a Windows program for everyday PDF work. It works offline and never uploads your documents.
+
+**What it does**
+
+- Merge PDFs, or only some of their pages. Split, extract, reorder, rotate and delete pages.
+- Add text, retype a line, and white-out.
+- Sign with a typed or drawn signature stamp, with the date if you want it.
+- Do most of the same from PowerShell. `pdftool help` lists the commands.
+
+**Which file to download**
+
+- **PDF-Tool-Setup-1.0.0.exe** installs it, just for you. Pick this one if you're not sure.
+- **PDF-Tool-Portable-1.0.0.exe** runs without installing.
+
+It needs 64-bit Windows 10 or 11. The program isn't code-signed yet, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**. To check your download first, compare it with `SHA256SUMS.txt`; the [README](https://github.com/Nathan-Call-Tech/pdf-tool#check-the-download-optional) shows how.
+
+**Good to know**
+
+- The signature is a visible stamp, not a digital certificate.
+- White-out deletes the text under it when it can and warns you when it can't. Pictures are only covered and stay in the file.
+- Password-protected PDFs can't be opened.

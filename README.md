@@ -1,14 +1,49 @@
 # PDF Tool
 
-A Windows program for everyday PDF work: merge, split and reorder pages, change text, and add a signature stamp. One file, `pdftool.exe`. Open it for the window, or give it a command in PowerShell. It works offline and never uploads your documents.
+A Windows program for everyday PDF work: merge, split and reorder pages, change text, and add a signature stamp. Open it for the window, or give `pdftool` a command in PowerShell. It works offline and never uploads your documents.
 
-## Get it
+## Download
 
-1. On GitHub, open **Actions → Build**, pick the latest green run on `main`, and download **pdftool** under Artifacts.
-2. Unzip it and keep `pdftool.exe` anywhere you like, for example `C:\Tools\`. Nothing to install, and .NET isn't needed.
-3. The first time, Windows may say "Windows protected your PC", because the program isn't code-signed. Choose **More info → Run anyway**.
+Get the latest version from the [Releases page](https://github.com/Nathan-Call-Tech/pdf-tool/releases/latest). While this repository is private, you have to be signed in to a GitHub account that can see it. Under **Assets**, pick one:
 
-To use it from any folder in PowerShell, add its folder to your PATH.
+| File | Pick it if |
+| --- | --- |
+| `PDF-Tool-Setup-<version>.exe` | **You're not sure.** It adds PDF Tool to the Start menu and lets PowerShell run `pdftool` from any folder. It installs just for you, so no administrator is needed |
+| `PDF-Tool-Portable-<version>.exe` | You don't want to install anything, or want it on a USB drive. It's the whole program in one file |
+
+**You need** 64-bit Windows 10 or 11 on an Intel or AMD processor. .NET is built in, so there's nothing else to install.
+
+### Check the download (optional)
+
+Each release has a `SHA256SUMS.txt`. In PowerShell, in your downloads folder, run this and compare the hash with the line for the same file. Capital and small letters don't matter.
+
+```powershell
+Get-FileHash .\PDF-Tool-*.exe | Format-List
+```
+
+If they differ, delete the file and download it again. Don't run it.
+
+### "Windows protected your PC"
+
+The program isn't code-signed yet, so Windows doesn't recognize it. If it came from the Releases page above, choose **More info → Run anyway**. Your browser may ask first; choose to keep the file. On some Windows 11 PCs, Smart App Control blocks unsigned programs and doesn't offer **Run anyway**.
+
+### Use the portable version
+
+Keep it anywhere, for example in `C:\Tools\`, and double-click it. To type the commands below, rename it to `pdftool.exe` and add its folder to your PATH.
+
+### Update
+
+PDF Tool never goes online, so it doesn't update itself. Close it, then:
+
+- **Installed:** run the newer installer. It replaces the old version.
+- **Portable:** replace the old file with the new one.
+
+### Uninstall
+
+- **Installed:** open **Settings → Apps → Installed apps**, find **PDF Tool** and choose **Uninstall**.
+- **Portable:** delete the file.
+
+Your PDFs stay where they are. So does a signature you chose to remember; to remove it too, delete the folder `%APPDATA%\Nathan Call Tech\PDF Tool`.
 
 ## The window
 
@@ -42,11 +77,9 @@ pdftool help                                      # everything else
 ```
 
 - Commands write a new file, such as `report-edited.pdf`, unless you give `-o`. Existing files are only replaced with `-f`.
-- `.pdf` is optional, and files are also looked for next to `pdftool.exe`.
+- `.pdf` is optional, and files are also looked for next to the program.
 - Positions are in points from the top-left corner of the page. 72 points is one inch.
 - Exit codes: 0 worked, 1 failed, 2 mistyped.
-
-**Coming from `merge_pdfs.py`?** Use `pdftool merge` in place of `python merge_pdfs.py`. The options are the same.
 
 ## Good to know
 
@@ -60,13 +93,15 @@ pdftool help                                      # everything else
 
 ## For developers
 
-C# on .NET 10. `src/PdfTool.Core` does the PDF work and the commands and also runs on Linux. `src/PdfTool.App` is the WPF window. Every pull request is tested on Windows, including the real window and the finished `.exe`, and the build is attached to the run.
+C# on .NET 10. `src/PdfTool.Core` does the PDF work and the commands and also runs on Linux. `src/PdfTool.App` is the WPF window. Every pull request is tested on Windows, including the real window, the finished `.exe` and the installer. The build is attached to the run as **release**.
 
 ```powershell
 dotnet test
 dotnet run --project src/PdfTool.App
 dotnet publish src/PdfTool.App -c Release -o publish
 ```
+
+**To release,** raise `Version` in `Directory.Build.props`, add a section for it to [CHANGELOG.md](CHANGELOG.md), and merge to `main`. GitHub Actions tests it, builds it and publishes the release, with that section as the notes. A version that is already published is left alone.
 
 - **Keep PDFsharp at 6.2.4.** From 6.5 it is AGPL or a paid license. The project file pins it.
 - Don't commit real PDFs or secrets. `*.pdf` is in `.gitignore`.
