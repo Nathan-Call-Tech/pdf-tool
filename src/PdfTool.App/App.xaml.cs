@@ -16,6 +16,12 @@ public partial class App : Application
             e.Handled = true;
         };
     }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        Theme.Load();
+    }
 }
 
 /// <summary>Message boxes, replaceable so tests can run without anyone to click them.</summary>

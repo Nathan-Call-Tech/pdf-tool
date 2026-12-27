@@ -300,6 +300,102 @@ public sealed unsafe class PdfDoc : IDisposable
         }
     }
 
+    // ---- Shapes ----
+
+    /// <summary>The shapes this tool drew on a page, bottom one first.</summary>
+    public IReadOnlyList<Shape> GetShapes(int page)
+    {
+        lock (Gate)
+        {
+            using var p = new Page(this, page);
+            var shapes = new List<Shape>();
+            for (int i = 0; i < FPDFPage_CountObjects(p.Handle); i++)
+                if (TagOf(FPDFPage_GetObject(p.Handle, i)) is { } tag && Shape.FromTag(tag, p.ToView, p.Rotation) is { } shape && shapes.All(s => s.Id != shape.Id))
+                    shapes.Add(shape);
+            return shapes;
+        }
+    }
+
+    public void DrawShape(int page, Shape shape)
+    {
+        lock (Gate)
+        {
+            using var p = new Page(this, page);
+            foreach (var obj in CreateShape(p, shape)) FPDFPage_InsertObject(p.Handle, obj);
+            p.Commit();
+        }
+    }
+
+    /// <summary>Replaces shapes by id, or deletes them where the replacement is null. They keep their place in the stack unless brought to the front.</summary>
+    internal void ChangeShapes(int page, IReadOnlyDictionary<string, Shape?> changes, bool toFront)
+    {
+        lock (Gate)
+        {
+            using var p = new Page(this, page);
+            var done = new HashSet<string>();
+            var front = new List<Shape>();
+            for (int i = 0; i < FPDFPage_CountObjects(p.Handle);)
+            {
+                var obj = FPDFPage_GetObject(p.Handle, i);
+                if (TagOf(obj)?.Split(';') is not { Length: > 1 } tag || !changes.TryGetValue(tag[1], out var shape))
+                {
+                    i++;
+                    continue;
+                }
+                FPDFPage_RemoveObject(p.Handle, obj);
+                FPDFPageObj_Destroy(obj);
+                if (!done.Add(tag[1]) || shape is null) continue;
+                if (toFront) { front.Add(shape); continue; }
+                foreach (var piece in CreateShape(p, shape)) FPDFPage_InsertObjectAtIndex(p.Handle, piece, (nuint)i++);
+            }
+            foreach (var piece in front.SelectMany(s => CreateShape(p, s))) FPDFPage_InsertObject(p.Handle, piece);
+            p.Commit();
+        }
+    }
+
+    /// <summary>The page objects that make up a shape, each carrying its tag: the outline, and one for solid parts like arrowheads.</summary>
+    private List<IntPtr> CreateShape(Page p, Shape shape)
+    {
+        var tag = shape.ToTag(p.ToPage, p.Rotation);
+        uint alpha = (uint)Math.Round(Math.Clamp(shape.Style.Opacity, 0, 1) * 255);
+        var pieces = new List<IntPtr>();
+        foreach (var part in shape.Outline().GroupBy(f => f.Solid))
+        {
+            var path = p.CreateOutline([.. part]);
+            var fill = part.Key ? shape.LineColor : shape.FillColor;
+            var line = part.Key ? null : shape.LineColor;
+            if (fill is { } f) FPDFPageObj_SetFillColor(path, f.R, f.G, f.B, alpha);
+            if (line is { } l)
+            {
+                FPDFPageObj_SetStrokeColor(path, l.R, l.G, l.B, alpha);
+                FPDFPageObj_SetStrokeWidth(path, (float)shape.Style.Width);
+                var dashes = shape.Style.DashLengths.Select(d => (float)d).ToArray();
+                if (shape.Style.Dash == LineDash.Dotted) FPDFPageObj_SetLineCap(path, 1);
+                fixed (float* d = dashes)
+                    if (dashes.Length > 0) FPDFPageObj_SetDashArray(path, d, (nuint)dashes.Length, 0);
+            }
+            FPDFPath_SetDrawMode(path, fill is null ? 0 : 1, line is null ? 0 : 1);
+            var mark = FPDFPageObj_AddMark(path, Shape.TagName);
+            FPDFPageObjMark_SetStringParam(Handle, path, mark, "Data", tag);
+            pieces.Add(path);
+        }
+        return pieces;
+    }
+
+    private static string? TagOf(IntPtr obj)
+    {
+        const int Size = 512;
+        var buffer = stackalloc char[Size];
+        for (int i = 0; i < FPDFPageObj_CountMarks(obj); i++)
+        {
+            var mark = FPDFPageObj_GetMark(obj, new CULong((uint)i));
+            CULong needed;
+            if (FPDFPageObjMark_GetName(mark, buffer, new CULong(Size * 2), &needed) == 0 || needed.Value > Size * 2 || new string(buffer) != Shape.TagName) continue;
+            if (FPDFPageObjMark_GetParamStringValue(mark, "Data", buffer, new CULong(Size * 2), &needed) != 0 && needed.Value is > 2 and <= Size * 2) return new string(buffer);
+        }
+        return null;
+    }
+
     // ---- Reading and removing text ----
 
     /// <summary>Finds the run of text at a point, stopping at wide gaps so table columns stay separate.</summary>
@@ -446,7 +542,7 @@ public sealed unsafe class PdfDoc : IDisposable
             _box = box;
         }
 
-        private (double X, double Y) ToPage(ViewPoint v) => Rotation switch
+        public (double X, double Y) ToPage(ViewPoint v) => Rotation switch
         {
             1 => (_box.Left + v.Y, _box.Bottom + v.X),
             2 => (_box.Right - v.X, _box.Bottom + v.Y),
@@ -488,6 +584,25 @@ public sealed unsafe class PdfDoc : IDisposable
             {
                 (x, y) = ToPage(point);
                 FPDFPath_LineTo(path, (float)x, (float)y);
+            }
+            return path;
+        }
+
+        public IntPtr CreateOutline(IReadOnlyList<Figure> figures)
+        {
+            var (x, y) = ToPage(figures[0].Start);
+            var path = FPDFPageObj_CreateNewPath((float)x, (float)y);
+            foreach (var figure in figures)
+            {
+                (x, y) = ToPage(figure.Start);
+                if (!ReferenceEquals(figure, figures[0])) FPDFPath_MoveTo(path, (float)x, (float)y);
+                var points = figure.Points.Select(ToPage).Select(q => (X: (float)q.X, Y: (float)q.Y)).ToList();
+                if (figure.Curved)
+                    for (int i = 0; i + 2 < points.Count; i += 3)
+                        FPDFPath_BezierTo(path, points[i].X, points[i].Y, points[i + 1].X, points[i + 1].Y, points[i + 2].X, points[i + 2].Y);
+                else
+                    foreach (var point in points) FPDFPath_LineTo(path, point.X, point.Y);
+                if (figure.Closed) FPDFPath_Close(path);
             }
             return path;
         }

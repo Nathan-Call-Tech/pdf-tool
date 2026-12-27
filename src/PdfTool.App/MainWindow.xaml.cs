@@ -26,11 +26,20 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         PagesList.ItemsSource = _pages;
-        foreach (var name in new[] { "Black", "Blue", "Red", "Gray", "Green" })
-            ColorBox.Items.Add(new ComboBoxItem { Content = name, Tag = Rgb.Parse(name) });
-        ColorBox.SelectedIndex = 0;
-        ShowTool();
+        Colors.Fill(ColorBox, Rgb.Black, none: null);
+        SetUpShapeOptions();
+        ShowThemeButton();
         RefreshDocument();
+    }
+
+    private void ShowThemeButton() => ThemeButton.Content = Theme.IsDark ? "Light mode" : "Dark mode";
+
+    internal void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        Theme.Apply(!Theme.IsDark);
+        Theme.Remember();
+        ShowThemeButton();
+        RefreshShapes();
     }
 
     // ---- Running commands ----
@@ -184,6 +193,7 @@ public partial class MainWindow : Window
         SaveButton.IsEnabled = SaveAsButton.IsEnabled = ToolButtons.IsEnabled = ZoomButtons.IsEnabled = open;
         UndoButton.IsEnabled = _session?.CanUndo ?? false;
         RedoButton.IsEnabled = _session?.CanRedo ?? false;
+        ShowTool();
         if (!open) return;
 
         // Pages keep their item, and so their picture and selection, unless they changed.
@@ -246,6 +256,7 @@ public partial class MainWindow : Window
         if (e.AddedItems.Count > 0) _currentItem = (PageItem)e.AddedItems[^1]!;
         else if (_currentItem is null || !PagesList.SelectedItems.Contains(_currentItem)) _currentItem = PagesList.SelectedItem as PageItem ?? _currentItem;
         if (previous == _currentItem) return;
+        ClearSelection();
         if (previous is not null && _pages.IndexOf(previous) is var old and >= 0) FinishEditing(old);
         else CancelEditing();
         ShowPage();
@@ -347,6 +358,7 @@ public partial class MainWindow : Window
     internal void Step(Action<EditorSession> step, string message)
     {
         if (_session is null) return;
+        CancelDrag();
         if (_editor is not null) { CancelEditing(); return; } // undo while typing just drops the text box
         Try(() => { step(_session); RefreshDocument(); Status(message); });
     }
@@ -358,6 +370,7 @@ public partial class MainWindow : Window
 
     private void PagesList_MouseDown(object sender, MouseButtonEventArgs e)
     {
+        ClearSelection(); // or Delete would be ambiguous
         _dragStart = e.GetPosition(PagesList);
         _pressed = ItemAt(e.OriginalSource);
         // Pressing on a page that is part of a selection must not drop the others, or a group could never be dragged.
@@ -477,8 +490,13 @@ public partial class MainWindow : Window
             (ModifierKeys.Control, Key.D0 or Key.NumPad0) => FitPage,
             (ModifierKeys.Alt, Key.Up) when !typing => () => MoveUp_Click(this, e),
             (ModifierKeys.Alt, Key.Down) when !typing => () => MoveDown_Click(this, e),
+            (ModifierKeys.None, Key.Delete) when !typing && _selected.Count > 0 => DeleteShapes,
+            (ModifierKeys.Control, Key.D) when !typing && _selected.Count > 0 => DuplicateShapes,
+            (ModifierKeys.None or ModifierKeys.Shift, Key.Left or Key.Right or Key.Up or Key.Down) when _selected.Count > 0 && Overlay.IsKeyboardFocused => () => Nudge(key),
             (ModifierKeys.None, Key.Delete) when !typing && PagesList.IsKeyboardFocusWithin => () => Delete_Click(this, e),
             (ModifierKeys.None, Key.Escape) when _editor is not null => CancelEditing,
+            (ModifierKeys.None, Key.Escape) when _drag is not null => CancelDrag,
+            (ModifierKeys.None, Key.Escape) when !typing && _selected.Count > 0 => ClearSelection,
             (ModifierKeys.None, Key.Escape) when !typing => () => SelectTool.IsChecked = true,
             _ => null,
         };

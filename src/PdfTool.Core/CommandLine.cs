@@ -34,6 +34,14 @@ public sealed partial class CommandLine(TextWriter output, TextWriter error)
                                         --bold --italic --color black
           whiteout in.pdf             cover an area and delete its text: --page 1 --area left,top,width,height
                                         --color white (default: match the background)
+          shape in.pdf arrow          draw a shape: line, arrow, double-arrow, rectangle, square, rounded-rectangle,
+                                        ellipse, circle, triangle, diamond or angle
+                --from 72,72            where it starts: a corner, or the end of a line
+                --to 200,140            where it ends
+                --angle 30              turn it; for a line, its direction; for an angle, how wide it opens
+                --border red            border color, or none    --width 2    --dash solid | dashed | dotted
+                --fill yellow           fill color (default: none)
+                --opacity 50            in percent (default: 100)    --page 1
           find-text in.pdf            print the text of a page: --page 1
           info in.pdf                 page count, page sizes, digital signature
           licenses                    print the license of PDF Tool and of the parts it contains
@@ -47,7 +55,7 @@ public sealed partial class CommandLine(TextWriter output, TextWriter error)
         """;
 
     private static readonly string[] Flags = ["force", "no-timestamp", "bold", "italic", "help"];
-    private static readonly string[] Known = [.. Flags, "output", "every", "ranges", "to", "by", "name", "font", "page", "at", "width", "size", "color", "area"];
+    private static readonly string[] Known = [.. Flags, "output", "every", "ranges", "to", "by", "name", "font", "page", "at", "width", "size", "color", "area", "from", "angle", "border", "dash", "fill", "opacity"];
     private static readonly string[] Common = ["force", "output"];
 
     private List<string> _args = [];
@@ -92,6 +100,7 @@ public sealed partial class CommandLine(TextWriter output, TextWriter error)
                 case "stamp": Stamp(); break;
                 case "text": Text(); break;
                 case "whiteout": WhiteOut(); break;
+                case "shape": DrawShape(); break;
                 case "find-text": PrintText(); break;
                 case "info": Info(); break;
                 case "licenses": PrintLicenses(); break;
@@ -283,6 +292,31 @@ public sealed partial class CommandLine(TextWriter output, TextWriter error)
         if (result.Warning is not null) error.WriteLine($"Warning: {result.Warning}");
     }
 
+    private void DrawShape()
+    {
+        Allow("page", "from", "to", "angle", "border", "width", "dash", "fill", "opacity");
+        var path = OneInput(2);
+        if (_args[1].Any(char.IsDigit) || !Enum.TryParse(_args[1].Replace("-", ""), ignoreCase: true, out ShapeKind kind))
+            throw new UsageException($"'{_args[1]}' is not a shape. Use line, arrow, double-arrow, rectangle, square, rounded-rectangle, ellipse, circle, triangle, diamond or angle.");
+        if (!_options.ContainsKey("from") || !_options.ContainsKey("to")) throw new UsageException("Give both ends: --from left,top --to left,top");
+        var (from, to) = (Point("from"), Point("to"));
+        if (from == to) throw new UsageException("--from and --to can't be the same spot.");
+        double width = Number("width", 2), opacity = Number("opacity", 100);
+        if (width is <= 0 or > 100) throw new UsageException("--width must be above 0, and at most 100.");
+        if (opacity is < 1 or > 100) throw new UsageException("--opacity must be between 1 and 100.");
+        var style = new ShapeStyle(Color("border", Rgb.Parse("red")), width, Choice("dash", LineDash.Solid), Color("fill", null), opacity / 100);
+
+        var pdf = Read(path);
+        int page = Page(pdf, _options.GetValueOrDefault("page", "1"));
+        using (var doc = PdfDoc.Open(pdf)) RequireOnPage(from, doc.GetPageSize(page), "from");
+        var shape = Shape.Drag(kind, from, to, style);
+        if (_options.ContainsKey("angle")) shape = shape.WithDegrees(Number("angle", 0));
+        Finish(path, "edited", Operations.AddShape(pdf, page, shape), $"Drew a shape on page {page + 1}");
+
+        Rgb? Color(string name, Rgb? fallback) => !_options.TryGetValue(name, out var text) ? fallback
+            : text.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : Rgb.Parse(text);
+    }
+
     private void PrintText()
     {
         Allow("page");
@@ -397,10 +431,10 @@ public sealed partial class CommandLine(TextWriter output, TextWriter error)
 
     private static int Page(byte[] pdf, string text) => Pages(pdf, text) is [var page] ? page : throw new UsageException($"'{text}' should be a single page.");
 
-    private static void RequireOnPage(ViewPoint at, PageSize size)
+    private static void RequireOnPage(ViewPoint at, PageSize size, string option = "at")
     {
         if (at.X < 0 || at.Y < 0 || at.X >= size.Width || at.Y >= size.Height)
-            throw new PdfToolException(FormattableString.Invariant($"--at {at.X},{at.Y} is off the page, which is {size.Width:0.#} x {size.Height:0.#} points."));
+            throw new PdfToolException(FormattableString.Invariant($"--{option} {at.X},{at.Y} is off the page, which is {size.Width:0.#} x {size.Height:0.#} points."));
     }
 
     private int Integer(string name, int fallback) => !_options.TryGetValue(name, out var text) ? fallback

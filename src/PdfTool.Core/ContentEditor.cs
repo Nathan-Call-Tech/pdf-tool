@@ -22,14 +22,22 @@ internal static class ContentEditor
         using var input = new MemoryStream(pdf);
         using var document = PdfReader.Open(input, PdfDocumentOpenMode.Modify);
         var target = document.Pages[page];
-        var content = ReadContent(target);
-        if (Cut(content, textCount, removals) is not { } edited) return null;
+        var (content, ends) = ReadContent(target);
+        if (Cut(content, textCount, removals, ends) is not { } edited) return null;
 
-        // A new stream, in case the old one is shared with another page.
-        var replacement = new PdfDictionary(document);
-        replacement.CreateStream(edited);
-        document.Internals.AddObject(replacement);
-        target.Elements.SetReference("/Contents", replacement);
+        // New streams, in case an old one is shared with another page. They stay as separate as they were: PDFium rewrites
+        // a whole stream to change one shape in it, and that must not be the stream with the original page.
+        var parts = new PdfArray(document);
+        int start = 0;
+        foreach (int end in ends)
+        {
+            var part = new PdfDictionary(document);
+            part.CreateStream(edited[start..end]);
+            document.Internals.AddObject(part);
+            parts.Elements.Add(part.Reference!);
+            start = end;
+        }
+        target.Elements["/Contents"] = parts;
 
         using var output = new MemoryStream();
         document.Save(output, false);
@@ -53,8 +61,10 @@ internal static class ContentEditor
         return true;
     }
 
-    private static byte[] ReadContent(PdfPage page)
+    /// <summary>All of a page's content, and where each of its streams ends.</summary>
+    private static (byte[] Content, int[] Ends) ReadContent(PdfPage page)
     {
+        var ends = new List<int>();
         using var all = new MemoryStream();
         var item = page.Elements["/Contents"];
         if (item is PdfReference reference) item = reference.Value;
@@ -64,8 +74,9 @@ internal static class ContentEditor
             if (part.Stream is null) continue;
             all.Write(part.Stream.UnfilteredValue);
             all.WriteByte((byte)'\n');
+            ends.Add((int)all.Length);
         }
-        return all.ToArray();
+        return (all.ToArray(), [.. ends]);
     }
 
     /// <summary>Rewrites the file so that each page holds its own fonts and images instead of sharing them through a parent.</summary>
@@ -82,7 +93,8 @@ internal static class ContentEditor
 
     private sealed record Token(int Start, int End, string Kind, string Text = "");
 
-    internal static byte[]? Cut(byte[] content, int textCount, IReadOnlyList<TextRemoval> removals)
+    /// <param name="ends">Positions in the content. They are updated to where the same spots are in the result.</param>
+    private static byte[]? Cut(byte[] content, int textCount, IReadOnlyList<TextRemoval> removals, int[] ends)
     {
         var wanted = removals.ToDictionary(r => r.Ordinal, r => r.Advance);
         var cuts = new SortedDictionary<int, (int End, string With)>();
@@ -128,15 +140,22 @@ internal static class ContentEditor
         if (ordinal != textCount) return null;
 
         using var result = new MemoryStream(content.Length);
-        int at = 0;
+        int at = 0, next = 0;
         foreach (var (start, (end, with)) in cuts)
         {
+            MoveEnds(start);
             result.Write(content, at, start - at);
             result.Write(Encoding.ASCII.GetBytes($" {with} "));
             at = end;
         }
+        MoveEnds(content.Length);
         result.Write(content, at, content.Length - at);
         return result.ToArray();
+
+        void MoveEnds(int upTo)
+        {
+            for (; next < ends.Length && ends[next] <= upTo; next++) ends[next] = (int)result.Length + Math.Max(0, ends[next] - at);
+        }
 
         string Raw(Token t) => Encoding.ASCII.GetString(content, t.Start, t.End - t.Start);
     }

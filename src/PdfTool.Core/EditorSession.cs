@@ -101,6 +101,15 @@ public sealed class EditorSession : IDisposable
     public void Sign(int page, SignatureStamp stamp, ViewPoint topLeft, double width, DateTimeOffset time) =>
         ApplyToPage(page, Operations.Sign(Pdf, page, stamp, topLeft, width, time));
 
+    public void AddShape(int page, Shape shape) => ApplyToPage(page, Operations.AddShape(Pdf, page, shape));
+
+    /// <summary>Several at once, as one step to undo.</summary>
+    public void AddShapes(int page, IEnumerable<Shape> shapes) => ApplyToPage(page, shapes.Aggregate(Pdf, (pdf, shape) => Operations.AddShape(pdf, page, shape)));
+
+    /// <summary>Changes shapes on a page, matched by id. A null deletes the shape.</summary>
+    public void ChangeShapes(int page, IReadOnlyDictionary<string, Shape?> changes, bool toFront = false) =>
+        ApplyToPage(page, Operations.ChangeShapes(Pdf, page, changes, toFront));
+
     private EditResult ApplyToPage(int page, EditResult result)
     {
         ApplyToPage(page, result.Pdf);

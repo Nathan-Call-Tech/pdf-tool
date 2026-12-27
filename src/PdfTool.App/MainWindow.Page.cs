@@ -42,6 +42,7 @@ public partial class MainWindow
         ZoomLabel.Content = _zoom.ToString("P0", CultureInfo.CurrentCulture);
         PlaceEditor();
         RefreshGhost();
+        RefreshShapes();
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -98,21 +99,28 @@ public partial class MainWindow
         if (!IsInitialized) return;
         FinishEditing();
         if (SignTool.IsChecked == true && _stamp is null && !ChooseSignature()) SelectTool.IsChecked = true;
+        if (SelectTool.IsChecked != true) ClearSelection();
         ShowTool();
     }
 
     private void ShowTool()
     {
-        bool text = TextTool.IsChecked == true, retype = RetypeTool.IsChecked == true, cover = WhiteOutTool.IsChecked == true, sign = SignTool.IsChecked == true;
-        OptionsBar.Visibility = text || retype || cover || sign ? Visibility.Visible : Visibility.Collapsed;
+        bool text = TextTool.IsChecked == true, retype = RetypeTool.IsChecked == true, cover = WhiteOutTool.IsChecked == true, sign = SignTool.IsChecked == true, shape = ShapeTool.IsChecked == true;
+        bool shapeOptions = shape || _selected.Count > 0;
+        OptionsBar.Visibility = _session is null ? Visibility.Collapsed : Visibility.Visible; // always there, so the page doesn't jump
         TextOptions.Visibility = text || retype ? Visibility.Visible : Visibility.Collapsed;
         SignOptions.Visibility = sign ? Visibility.Visible : Visibility.Collapsed;
+        ShapeOptions.Visibility = shapeOptions ? Visibility.Visible : Visibility.Collapsed;
+        ShapeBox.Visibility = shape ? Visibility.Visible : Visibility.Collapsed;
+        ArrangeOptions.Visibility = shape ? Visibility.Collapsed : Visibility.Visible;
+        if (shape) Status("Drag on the page to draw. Hold Shift for equal sides or straight lines.");
         HintText.Text = text ? "Click where the text should start. Click away to finish, Esc to cancel."
             : retype ? "Click a line of text to change it. Clear it to delete it. The replacement uses the closest matching font."
             : cover ? "Drag over what you want to hide. You'll be warned if anything underneath stays in the file."
             : sign ? "Click where the signature should go."
-            : "";
-        Overlay.Cursor = text || retype ? Cursors.IBeam : cover ? Cursors.Cross : sign ? Cursors.None : Cursors.Arrow;
+            : shapeOptions ? ""
+            : "Click a shape to change it, or drag across several.";
+        Overlay.Cursor = text || retype ? Cursors.IBeam : cover || shape ? Cursors.Cross : sign ? Cursors.None : Cursors.Arrow;
         RefreshGhost();
     }
 
@@ -126,7 +134,18 @@ public partial class MainWindow
             Overlay.CaptureMouse();
             return;
         }
-        PageClicked(new(at.X / Scale, at.Y / Scale));
+        var point = new ViewPoint(at.X / Scale, at.Y / Scale);
+        if (SelectTool.IsChecked == true || ShapeTool.IsChecked == true)
+        {
+            Overlay.Focus();
+            Overlay.CaptureMouse();
+            ShapeDown(point, Keyboard.Modifiers);
+            // Selecting can change the height of the options bar, which moves the page under the pointer.
+            UpdateLayout();
+            at = e.GetPosition(Overlay);
+            if (_drag is not null) _drag = _drag with { From = new(at.X / Scale, at.Y / Scale) };
+        }
+        else PageClicked(point);
         e.Handled = true; // otherwise the click takes the focus away from a new text box
     }
 
@@ -141,9 +160,11 @@ public partial class MainWindow
 
     private void ChangePage(int page, Func<EditorSession, string> change) => Try(() =>
     {
+        var selected = _selected.ToList();
         var message = change(_session!);
         RefreshDocument();
         SelectPages([page]);
+        if (selected.Count > 0) Select(selected.Where(id => _shapes.Any(s => s.Id == id)).ToList()); // redrawing the page dropped it
         Status(message);
     });
 
@@ -158,7 +179,7 @@ public partial class MainWindow
 
     internal TextStyle CurrentStyle => new((TextFont)Math.Max(0, FontBox.SelectedIndex),
         double.TryParse(SizeBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double size) ? Math.Clamp(size, 1, 500) : 11,
-        ColorBox.SelectedItem is ComboBoxItem { Tag: Rgb color } ? color : Rgb.Black, BoldBox.IsChecked == true, ItalicBox.IsChecked == true);
+        Colors.Selected(ColorBox) ?? Rgb.Black, BoldBox.IsChecked == true, ItalicBox.IsChecked == true);
 
     private void StartTyping(ViewPoint at)
     {
@@ -181,9 +202,7 @@ public partial class MainWindow
         FontBox.SelectedIndex = (int)style.Font;
         SizeBox.Text = style.Size.ToString(CultureInfo.CurrentCulture);
         (BoldBox.IsChecked, ItalicBox.IsChecked) = (style.Bold, style.Italic);
-        var color = ColorBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => style.Color.Equals(i.Tag));
-        if (color is null) ColorBox.Items.Add(color = new ComboBoxItem { Content = style.Color.ToString(), Tag = style.Color });
-        ColorBox.SelectedItem = color;
+        Colors.Select(ColorBox, style.Color);
         _settingStyle = false;
 
         var font = FontFile.For(style.Font, style.Bold, style.Italic);
@@ -195,6 +214,8 @@ public partial class MainWindow
         (_editorAt, _retyping) = (at, line);
         _editor = new TextBox
         {
+            Style = (Style)FindResource("OnPage"),
+            CaretBrush = Brushes.Black,
             Text = text,
             AcceptsReturn = line is null,
             Padding = new(0),
@@ -234,7 +255,9 @@ public partial class MainWindow
 
     private void Style_Changed(object sender, RoutedEventArgs e)
     {
-        if (IsInitialized && !_settingStyle) PlaceEditor();
+        if (!IsInitialized || _settingStyle) return;
+        if (sender == ColorBox && Colors.AskIfOther(ColorBox, e, this)) return;
+        PlaceEditor();
     }
 
     private void CancelEditing()
@@ -285,10 +308,16 @@ public partial class MainWindow
             WhiteOutBox.Visibility = Visibility.Visible;
         }
         else if (SignTool.IsChecked == true && Ghost.Source is not null) MoveGhost(at);
+        else if ((SelectTool.IsChecked == true || ShapeTool.IsChecked == true) && (_drag is null || e.LeftButton == MouseButtonState.Pressed)) ShapeMove(new(at.X / Scale, at.Y / Scale), Keyboard.Modifiers);
     }
 
     private void Overlay_MouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_drag is not null)
+        {
+            Overlay.ReleaseMouseCapture();
+            ShapeUp();
+        }
         if (_coverStart is null) return;
         _coverStart = null;
         Overlay.ReleaseMouseCapture();

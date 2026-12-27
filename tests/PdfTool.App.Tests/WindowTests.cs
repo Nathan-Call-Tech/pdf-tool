@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Shape = PdfTool.Core.Shape;
 using PdfTool.App;
 using PdfTool.Core;
 using PdfTool.Tests;
@@ -24,6 +25,8 @@ public sealed class WindowTests : IClassFixture<WindowTests.UiThread>, IDisposab
             var thread = new Thread(() =>
             {
                 new App { ShutdownMode = ShutdownMode.OnExplicitShutdown }.InitializeComponent();
+                Theme.SettingsPath = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName(), "settings.json"); // not this PC's real one
+                Theme.Load();
                 ready.SetResult(Dispatcher.CurrentDispatcher);
                 Dispatcher.Run();
             });
@@ -84,7 +87,7 @@ public sealed class WindowTests : IClassFixture<WindowTests.UiThread>, IDisposab
         double width = content.ActualWidth + content.Margin.Left + content.Margin.Right, height = content.ActualHeight + content.Margin.Top + content.Margin.Bottom;
         var image = new RenderTargetBitmap((int)(width * 1.5), (int)(height * 1.5), 144, 144, PixelFormats.Pbgra32);
         var white = new DrawingVisual();
-        using (var context = white.RenderOpen()) context.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
+        using (var context = white.RenderOpen()) context.DrawRectangle(window.Background, null, new Rect(0, 0, width, height));
         image.Render(white);
         image.Render(content);
         var encoder = new PngBitmapEncoder();
@@ -263,6 +266,139 @@ public sealed class WindowTests : IClassFixture<WindowTests.UiThread>, IDisposab
         });
     }
 
+    private static void Drag(MainWindow w, ViewPoint from, ViewPoint to, ModifierKeys keys = ModifierKeys.None)
+    {
+        w.ShapeDown(from, keys);
+        w.ShapeMove(new((from.X + to.X) / 2, (from.Y + to.Y) / 2), keys);
+        w.ShapeMove(to, keys);
+        w.ShapeUp();
+    }
+
+    private static void Pick(MainWindow w, string box, string name)
+    {
+        var list = Named<ComboBox>(w, box);
+        list.SelectedItem = list.Items.Cast<ComboBoxItem>().First(i => i.Content as string == name || System.Windows.Automation.AutomationProperties.GetName(i) == name);
+    }
+
+    private static void Draw(MainWindow w, string kind, ViewPoint from, ViewPoint to, ModifierKeys keys = ModifierKeys.None)
+    {
+        Named<RadioButton>(w, "ShapeTool").IsChecked = true;
+        Pick(w, "ShapeBox", kind);
+        Drag(w, from, to, keys);
+    }
+
+    private static List<Shape> Shapes(MainWindow w) => [.. w.Session!.Doc.GetShapes(0)];
+
+    [Fact]
+    public void Draws_changes_and_lines_up_shapes()
+    {
+        var path = Put("Invoice.pdf", Invoice());
+        WithWindow(w =>
+        {
+            w.OpenFiles([path]);
+            Settle();
+            Draw(w, "Rectangle", new(80, 300), new(200, 360));
+            Assert.True(Named<RadioButton>(w, "SelectTool").IsChecked);
+            var box = Assert.Single(w.SelectedShapes);
+            Assert.Equal(new ViewRect(80, 300, 120, 60), box.Box);
+
+            // Settings change the selected shape.
+            Pick(w, "FillBox", "Yellow");
+            Pick(w, "BorderBox", "Blue");
+            Pick(w, "BorderWidthBox", "4 pt");
+            Pick(w, "OpacityBox", "50%");
+            Named<TextBox>(w, "AngleBox").Text = "30";
+            w.ApplyAngle();
+            box = Assert.Single(w.SelectedShapes);
+            Assert.Equal((new ShapeStyle(Rgb.Ink, 4, LineDash.Solid, Rgb.Parse("yellow"), 0.5), 30.0), (box.Style, box.Rotation));
+            Picture(w, "10-shape-selected");
+
+            Draw(w, "Circle", new(300, 300), new(350, 380));
+            Draw(w, "Arrow", new(210, 450), new(300, 380));
+            Draw(w, "Angle", new(400, 460), new(500, 460));
+            Assert.Equal(4, Shapes(w).Count);
+            Picture(w, "11-shapes");
+
+            // Drag, resize and turn. Alt keeps it from snapping.
+            var circle = Shapes(w)[1];
+            w.Select([]);
+            Drag(w, new(circle.Center.X, circle.Center.Y), new(circle.Center.X + 60, circle.Center.Y + 20), ModifierKeys.Alt);
+            Assert.Equal(circle.Center.X + 60, Shapes(w)[1].Center.X, 1);
+            Drag(w, Shapes(w)[1].Handles[4], new(460, 480));
+            Assert.Equal(Shapes(w)[1].Box.Width, Shapes(w)[1].Box.Height, 2);
+
+            // Select with a drag, line up, and undo in one step.
+            Drag(w, new(60, 260), new(560, 560));
+            Assert.Equal(4, w.SelectedShapes.Count);
+            Picture(w, "12-several-selected");
+            var before = Shapes(w);
+            w.Align(Alignment.Left);
+            Assert.Single(Shapes(w).Select(s => Math.Round(s.Bounds.X, 1)).Distinct());
+            w.Step(s => s.Undo(), "");
+            Assert.Equal(before.Select(s => s.Bounds.X), Shapes(w).Select(s => s.Bounds.X));
+
+            // Duplicate, delete.
+            w.Select([Shapes(w)[2].Id]);
+            w.DuplicateShapes();
+            Assert.Equal(5, Shapes(w).Count);
+            Assert.Equal(Shapes(w)[4].Id, Assert.Single(w.SelectedShapes).Id);
+            w.DeleteShapes();
+            Assert.Equal(4, Shapes(w).Count);
+
+            // Still changeable after saving and opening again.
+            Assert.True(w.SaveTo(path));
+            w.OpenFiles([path]);
+            Assert.Empty(w.SelectedShapes);
+            var arrow = Shapes(w)[2];
+            w.ShapeDown(arrow.Center, ModifierKeys.None);
+            w.ShapeUp();
+            Assert.Equal(arrow.Id, Assert.Single(w.SelectedShapes).Id);
+            Assert.Contains("$1,250.00", Texts(w)[0]);
+            Assert.Empty(_messages);
+        });
+    }
+
+    [Fact]
+    public void Snaps_to_other_shapes_while_dragging()
+    {
+        var path = Put("a.pdf", Samples.Blank(1, 612, 792));
+        WithWindow(w =>
+        {
+            w.OpenFiles([path]);
+            Settle();
+            Draw(w, "Square", new(100, 100), new(160, 160));
+            Pick(w, "FillBox", "Green");
+            Draw(w, "Square", new(200, 300), new(260, 360));
+            Pick(w, "FillBox", "Red");
+            w.ShapeDown(new(230, 330), ModifierKeys.None);
+            w.ShapeMove(new(133, 330), ModifierKeys.None);
+            Picture(w, "13-snapping");
+            w.ShapeUp();
+            Assert.Equal(100, Shapes(w)[1].Box.X, 1);
+        });
+    }
+
+    [Fact]
+    public void Switches_between_dark_and_light()
+    {
+        var path = Put("Invoice.pdf", Invoice());
+        WithWindow(w =>
+        {
+            Assert.True(Theme.IsDark);
+            w.OpenFiles([path]);
+            Draw(w, "Rounded rectangle", new(80, 300), new(200, 360));
+            w.Theme_Click(w, new());
+            Assert.False(Theme.IsDark);
+            Settle();
+            Picture(w, "14-light");
+            Theme.Load();
+            Assert.False(Theme.IsDark);
+            w.Theme_Click(w, new());
+            Theme.Load();
+            Assert.True(Theme.IsDark);
+        });
+    }
+
     [Fact]
     public void Dialogs_open()
     {
@@ -281,6 +417,14 @@ public sealed class WindowTests : IClassFixture<WindowTests.UiThread>, IDisposab
                 Assert.Equal(stamp.IsDrawn, Named<Button>(dialog, "OkButton").IsEnabled);
                 dialog.Close();
             }
+            var color = new ColorDialog(Rgb.Parse("orange"));
+            color.Show();
+            Picture(color, "15-color");
+            Named<TextBox>(color, "Code").Text = "#12";
+            Assert.False(Named<Button>(color, "OkButton").IsEnabled);
+            Named<TextBox>(color, "Code").Text = "#123456";
+            Assert.Equal(new Rgb(0x12, 0x34, 0x56), color.Color);
+            color.Close();
             var split = new SplitDialog(5);
             split.Show();
             Picture(split, "9-split");
