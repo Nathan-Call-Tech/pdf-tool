@@ -38,6 +38,8 @@ Check 'move' ((& $Exe find-text moved.pdf) -match 'Sheet 4')
 & $Exe split 'All pages.pdf' | Out-Null
 Check 'split' ((Get-ChildItem 'All pages pages').Count -eq 4)
 
+& $Exe shape p1.pdf arrow --from 72,200 --to 300,260 --border blue -o arrow.pdf | Out-Null
+Check 'shape' ($LASTEXITCODE -eq 0 -and (Test-Path arrow.pdf))
 Check 'licenses' (((& $Exe licenses) -join "`n") -match 'The PDFium Authors')
 
 & $Exe merge p1.pdf nope.pdf 2>$null | Out-Null

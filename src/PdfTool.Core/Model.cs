@@ -14,6 +14,7 @@ public readonly record struct ViewRect(double X, double Y, double Width, double 
     public double Right => X + Width;
     public double Bottom => Y + Height;
     public bool Contains(double x, double y) => x >= X && x <= Right && y >= Y && y <= Bottom;
+    public bool Contains(ViewRect o) => Contains(o.X, o.Y) && Contains(o.Right, o.Bottom);
     public bool Intersects(ViewRect o) => X < o.Right && o.X < Right && Y < o.Bottom && o.Y < Bottom;
     public ViewRect Inflate(double by) => new(X - by, Y - by, Width + 2 * by, Height + 2 * by);
 
@@ -43,6 +44,9 @@ public readonly record struct Rgb(byte R, byte G, byte B)
         ["red"] = new(192, 24, 24),
         ["gray"] = new(110, 110, 110),
         ["green"] = new(20, 110, 50),
+        ["yellow"] = new(255, 221, 51),
+        ["orange"] = new(230, 110, 20),
+        ["purple"] = new(110, 50, 150),
     };
 
     public static Rgb Parse(string text)

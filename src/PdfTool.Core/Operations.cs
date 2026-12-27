@@ -83,13 +83,35 @@ public static class Operations
         return Change(WithoutFieldsIn(pdf, page, area), d => stamp.Draw(d, page, topLeft, width, time));
     }
 
+    public static byte[] AddShape(byte[] pdf, int page, Shape shape) =>
+        Change(WithoutFieldsIn(pdf, page, shape.PaintedArea), d => d.DrawShape(page, shape));
+
+    /// <summary>Changes shapes drawn earlier, matched by id. A null deletes the shape.</summary>
+    public static byte[] ChangeShapes(byte[] pdf, int page, IReadOnlyDictionary<string, Shape?> changes, bool toFront = false)
+    {
+        List<ViewRect> touched;
+        using (var doc = PdfDoc.Open(pdf))
+            touched = doc.GetShapes(page).Where(s => changes.ContainsKey(s.Id)).Concat(changes.Values.OfType<Shape>()).Select(s => s.PaintedArea.Inflate(2)).ToList();
+        foreach (var shape in changes.Values.OfType<Shape>()) pdf = WithoutFieldsIn(pdf, page, shape.PaintedArea);
+        RenderedPage before;
+        using (var doc = PdfDoc.Open(pdf)) before = doc.Render(page, CompareScale);
+        var result = Change(pdf, d => d.ChangeShapes(page, changes, toFront));
+        using var check = PdfDoc.Open(result);
+        return LooksSame(before, check.Render(page, CompareScale), [.. touched]) ? result
+            : throw new PdfToolException("That shape can't be changed without disturbing the rest of this page, so nothing was done. Undo can still remove it if you just added it.");
+    }
+
     /// <summary>Hides an area and deletes the text under it where possible. With no color, matches the surroundings.</summary>
     public static EditResult WhiteOut(byte[] pdf, int page, ViewRect area, Rgb? color = null)
     {
         var fill = color ?? BackgroundAround(pdf, page, area);
         pdf = WithoutFieldsIn(pdf, page, area);
+        bool shapesRemain = false;
+        try { pdf = WithoutShapesIn(pdf, page, area); }
+        catch (PdfToolException) { shapesRemain = true; }
         var (result, _) = RemoveTextSafely(pdf, page, area);
-        return Describe(Change(result, d => d.DrawRectangle(page, area, fill)), page, area);
+        var outcome = Describe(Change(result, d => d.DrawRectangle(page, area, fill)), page, area);
+        return outcome with { PictureUnderneath = outcome.PictureUnderneath || shapesRemain };
     }
 
     /// <summary>Replaces one line of text. An empty replacement just deletes it.</summary>
@@ -105,6 +127,15 @@ public static class Operations
         });
         var outcome = cover ? Describe(result, page, line.Bounds) : new EditResult(result, false, false);
         return outcome with { Pdf = Change(result, d => d.DrawText(page, text, line.Baseline, style)) };
+    }
+
+    /// <summary>Deletes shapes that would be hidden completely, so nobody trips over them later.</summary>
+    private static byte[] WithoutShapesIn(byte[] pdf, int page, ViewRect area)
+    {
+        Dictionary<string, Shape?> covered;
+        using (var doc = PdfDoc.Open(pdf))
+            covered = doc.GetShapes(page).Where(s => area.Contains(s.PaintedArea)).ToDictionary(s => s.Id, _ => (Shape?)null);
+        return covered.Count == 0 ? pdf : ChangeShapes(pdf, page, covered);
     }
 
     private static EditResult Describe(byte[] pdf, int page, ViewRect area)
@@ -161,7 +192,7 @@ public static class Operations
         {
             var flat = Change(ContentEditor.WithOwnResources(Change(pdf, d => d.PrepareFormFields(page))) ?? pdf, d => d.FlattenFormFields(page));
             using var check = PdfDoc.Open(flat);
-            return LooksSame(before, check.Render(page, CompareScale), default) ? flat : pdf;
+            return LooksSame(before, check.Render(page, CompareScale)) ? flat : pdf;
         }
         catch (Exception e) when (e is not OutOfMemoryException) // PDFsharp can't read every file PDFium can
         {
@@ -169,15 +200,15 @@ public static class Operations
         }
     }
 
-    private static bool LooksSame(RenderedPage a, RenderedPage b, ViewRect except)
+    private static bool LooksSame(RenderedPage a, RenderedPage b, params ViewRect[] except)
     {
         int different = 0;
         for (int y = 0; y < a.Height; y++)
             for (int x = 0; x < a.Width; x++)
             {
-                if (except.Contains(x / CompareScale, y / CompareScale)) continue;
                 var (p, q) = (a.At(x, y), b.At(x, y));
-                if (Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B) > 48 && ++different > 4) return false;
+                if (Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B) <= 48 || except.Any(e => e.Contains(x / CompareScale, y / CompareScale))) continue;
+                if (++different > 4) return false;
             }
         return true;
     }

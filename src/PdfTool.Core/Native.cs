@@ -83,8 +83,21 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern int FPDFPageObj_SetLineJoin(IntPtr obj, int join);
     [DllImport(Lib)] public static extern IntPtr FPDFPageObj_CreateNewPath(float x, float y);
     [DllImport(Lib)] public static extern int FPDFPath_LineTo(IntPtr path, float x, float y);
+    [DllImport(Lib)] public static extern int FPDFPath_MoveTo(IntPtr path, float x, float y);
+    [DllImport(Lib)] public static extern int FPDFPath_BezierTo(IntPtr path, float x1, float y1, float x2, float y2, float x3, float y3);
     [DllImport(Lib)] public static extern int FPDFPath_Close(IntPtr path);
     [DllImport(Lib)] public static extern int FPDFPath_SetDrawMode(IntPtr path, int fillMode, int stroke);
+
+    [DllImport(Lib)] public static extern int FPDFPageObj_SetDashArray(IntPtr obj, float* dashes, nuint count, float phase);
+    [DllImport(Lib)] public static extern int FPDFPage_InsertObjectAtIndex(IntPtr page, IntPtr obj, nuint index);
+    [DllImport(Lib)] public static extern int FPDFPage_RemoveObject(IntPtr page, IntPtr obj);
+    [DllImport(Lib)] public static extern void FPDFPageObj_Destroy(IntPtr obj);
+    [DllImport(Lib)] public static extern int FPDFPageObj_CountMarks(IntPtr obj);
+    [DllImport(Lib)] public static extern IntPtr FPDFPageObj_GetMark(IntPtr obj, CULong index);
+    [DllImport(Lib)] public static extern IntPtr FPDFPageObj_AddMark(IntPtr obj, [MarshalAs(UnmanagedType.LPStr)] string name);
+    [DllImport(Lib)] public static extern int FPDFPageObjMark_SetStringParam(IntPtr doc, IntPtr obj, IntPtr mark, [MarshalAs(UnmanagedType.LPStr)] string key, [MarshalAs(UnmanagedType.LPStr)] string value);
+    [DllImport(Lib)] public static extern int FPDFPageObjMark_GetName(IntPtr mark, char* buffer, CULong bytes, CULong* needed);
+    [DllImport(Lib)] public static extern int FPDFPageObjMark_GetParamStringValue(IntPtr mark, [MarshalAs(UnmanagedType.LPStr)] string key, char* buffer, CULong bytes, CULong* needed);
 
     // Text
     [DllImport(Lib)] public static extern IntPtr FPDFText_LoadFont(IntPtr doc, byte* data, uint size, int type, int cid);

@@ -1,6 +1,6 @@
 # PDF Tool
 
-A Windows program for everyday PDF work: merge, split and reorder pages, change text, and add a signature stamp. Open it for the window, or give `pdftool` a command in PowerShell. It works offline and never uploads your documents.
+A Windows program for everyday PDF work: merge, split and reorder pages, change text, draw shapes and arrows, and add a signature stamp. Open it for the window, or give `pdftool` a command in PowerShell. It works offline and never uploads your documents.
 
 ## Download
 
@@ -55,9 +55,23 @@ Your PDFs stay where they are. So does a signature you chose to remember; to rem
 | Add text | **Add text**, click the page, type. Click away to finish |
 | Change text | **Edit text**, click a line, retype it. Clear it to delete it |
 | Hide something | **White-out**, drag over it |
+| Draw a shape | **Shapes**, pick one, drag on the page. Shift gives equal sides or straight lines |
+| Change a shape | **Select**, click it, then drag it, drag its handles, or use the bar for border, fill, opacity and angle |
+| Line shapes up | Drag across several, then **Arrange**. A single shape lines up with the page |
 | Sign | **Sign**, type or draw a signature, click where it goes |
 
 Everything can be undone until you close the file. Nothing is written until you save.
+
+The window is dark gray. **Light mode**, at the bottom right, switches it, and your choice is remembered.
+
+**More about shapes**
+
+- There are rectangles, squares, rounded rectangles, ellipses, circles, triangles, diamonds, lines, arrows, double arrows and angles.
+- While you drag, shapes snap to each other and to the middle of the page. Hold Alt to turn that off.
+- Drag the round handle to turn a shape, or type its angle. Shift turns it in steps of 15°.
+- Arrow keys move the selected shapes, and Shift moves them further. Ctrl+D copies them, and Delete removes them.
+- A see-through fill, such as yellow at 50%, works as a highlighter.
+- You can still change shapes after saving and opening the PDF again. Other PDF programs show them as part of the page.
 
 ## Commands
 
@@ -73,6 +87,8 @@ pdftool stamp contract.pdf                        # signature saved in the windo
 pdftool stamp contract.pdf --name "Jane Doe" --page last --at 72,600
 pdftool text form.pdf "Paid" --page 1 --at 400,80 --size 18 --color red
 pdftool whiteout form.pdf --page 1 --area 72,200,150,20
+pdftool shape plan.pdf arrow --from 72,200 --to 300,260 --border blue --width 3
+pdftool shape plan.pdf rectangle --from 72,300 --to 250,340 --fill yellow --border none --opacity 50
 pdftool help                                      # everything else
 ```
 
@@ -84,7 +100,7 @@ pdftool help                                      # everything else
 ## Good to know
 
 - **The signature is a stamp, not a certificate.** It shows a name or drawing and the time from your PC. It doesn't prove who signed or lock the document. A drawn signature you choose to remember is stored unencrypted in `%APPDATA%\Nathan Call Tech\PDF Tool\signature.json`.
-- **White-out deletes the text under it when it can, and warns you when it can't.** Pictures, and text inside some graphics, are only covered and stay in the file. Take the warning seriously before sending something private. It doesn't look at bookmarks, attachments or document properties.
+- **White-out deletes the text under it when it can, and warns you when it can't.** Pictures, and text inside some graphics, are only covered and stay in the file. Take the warning seriously before sending something private. It deletes shapes drawn with PDF Tool if it covers them completely; other lines and shapes are only covered. It doesn't look at bookmarks, attachments or document properties.
 - **Edit text works a line at a time.** It doesn't reflow paragraphs, and it uses the closest of three built-in fonts, not the original.
 - **Scans** have no text to edit. Use White-out, then Add text.
 - **Merge and Extract** turn filled-in form fields into plain text and leave out bookmarks. Typing or stamping over a form field does the same to the fields on that page.

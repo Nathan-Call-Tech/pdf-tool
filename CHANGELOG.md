@@ -2,6 +2,29 @@
 
 The section for a version becomes the notes of its GitHub release.
 
+## 1.1.0
+
+**New**
+
+- **Shapes:** rectangles, squares, rounded rectangles, ellipses, circles, triangles, diamonds, lines, arrows, double arrows and angles. Each has a border color, width and style, a fill color, and an opacity.
+- **Move and change them any time,** even after saving and opening the PDF again. Drag, resize, turn to any angle, copy or delete.
+- **Line them up:** align edges or middles, space them evenly, and snap to each other or the middle of the page while dragging.
+- **Dark mode:** the window is now dark gray. The button at the bottom right switches to light, and your choice is remembered.
+- **More colors** for text and shapes, including any color you pick.
+- **`pdftool shape`** draws shapes from PowerShell. `pdftool help` lists its options.
+
+**Changed**
+
+- **View** is now called **Select**.
+- White-out also deletes shapes drawn with PDF Tool, if it covers them completely.
+
+**Which file to download**
+
+- **PDF-Tool-Setup-1.1.0.exe** installs it, or updates the version you have. Pick this one if you're not sure.
+- **PDF-Tool-Portable-1.1.0.exe** runs without installing.
+
+Windows may say "Windows protected your PC", because the program isn't code-signed yet. The [README](https://github.com/Nathan-Call-Tech/pdf-tool#download) covers that, checking your download, and updating.
+
 ## 1.0.1
 
 PDF Tool is now open source under the MIT License. It works the same as 1.0.0.

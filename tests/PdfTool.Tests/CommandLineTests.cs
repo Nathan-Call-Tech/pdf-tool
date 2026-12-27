@@ -187,6 +187,19 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void Shape()
+    {
+        Put("doc.pdf", Samples.Blank(1, 612, 792));
+        Assert.Equal(0, Run("shape", "doc.pdf", "rounded-rectangle", "--from", "100,100", "--to", "200,180", "--fill", "yellow", "--border", "none", "--angle", "90", "-o", At("out.pdf")).Code);
+        var ink = Samples.Ink(Samples.Render(File.ReadAllBytes(At("out.pdf"))));
+        Assert.InRange(ink.Height - ink.Width, 18, 22);
+        Assert.Equal(2, Run("shape", "doc.pdf", "blob", "--from", "1,1", "--to", "2,2").Code);
+        Assert.Equal(2, Run("shape", "doc.pdf", "3", "--from", "1,1", "--to", "2,2").Code);
+        Assert.Equal(2, Run("shape", "doc.pdf", "line", "--from", "1,1").Code);
+        Assert.Equal(1, Run("shape", "doc.pdf", "line", "--from", "900,1", "--to", "2,2").Code);
+    }
+
+    [Fact]
     public void Info_and_help()
     {
         Put("doc.pdf", Samples.Blank(1, 612, 792));
